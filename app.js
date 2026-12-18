@@ -1,18 +1,32 @@
 'use strict';
 
-// Registers a platform passkey for approvals. The page makes no network request (its CSP allows none): it shows the
-// key code and fingerprint, and the PC stores the key only after James types the matching fingerprint there.
+// Registers a platform passkey for approvals, and approves a request with it. The page makes no network request (its
+// CSP allows none). Registering shows a key code and fingerprint; the PC stores the key only after James types the
+// matching fingerprint there. A request arrives in the link's fragment: the page shows its text exactly and signs
+// SHA-256 of those same bytes, and the PC recomputes the text from its own record before accepting the signature.
 // The RP ID is the exact host serving this page; the PC pins that host and checks it in every signed response.
 const RP_ID = location.hostname;
 // The DER prefix of a P-256 public key in SubjectPublicKeyInfo form, before its 65-byte uncompressed point.
 const P256_SPKI = Uint8Array.from([0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01,
   0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00]);
+const REQUEST = 'dev-box-approval/v1\n';
 const $ = (id) => document.getElementById(id);
 
 function b64url(buffer) {
   let text = '';
   for (const byte of new Uint8Array(buffer)) text += String.fromCharCode(byte);
   return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function unb64url(text) {
+  const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (text.length % 4)) % 4));
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+function checkPage() {
+  if (location.protocol !== 'https:') throw new Error('Open this page over https.');
+  if (window.top !== window.self) throw new Error('This page does not run inside another page.');
+  if (!window.PublicKeyCredential) throw new Error('This browser has no passkey support. Open the page in Safari or Chrome.');
 }
 
 async function fingerprint(spki) {
@@ -58,9 +72,7 @@ function spkiFromAuthData(data) {
 
 async function register() {
   $('error').textContent = '';
-  if (location.protocol !== 'https:') throw new Error('Open this page over https.');
-  if (window.top !== window.self) throw new Error('This page does not run inside another page.');
-  if (!window.PublicKeyCredential) throw new Error('This browser has no passkey support. Open the page in Safari or Chrome.');
+  checkPage();
   const credential = await navigator.credentials.create({ publicKey: {
     rp: { id: RP_ID, name: 'James approvals' },
     user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'james-approvals', displayName: 'James approvals' },
@@ -83,6 +95,37 @@ async function register() {
   $('register').hidden = true;
 }
 
+// The request in the link's fragment, or null when there is none; throws when it isn't an approval request.
+function request() {
+  if (location.hash.length < 2) return null;
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(unb64url(location.hash.slice(1)));
+  } catch {
+    throw new Error('This link is not an approval request.');
+  }
+  if (!text.startsWith(REQUEST) || !text.endsWith('\n')) throw new Error('This link is not an approval request.');
+  const expires = /^expires: (.+)$/m.exec(text);
+  if (!expires || !(Date.parse(expires[1]) > Date.now())) throw new Error('This request has expired. Ask for a new link.');
+  return text;
+}
+
+async function approve(text) {
+  $('error').textContent = '';
+  checkPage();
+  const challenge = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  const assertion = await navigator.credentials.get({ publicKey: {
+    challenge, rpId: RP_ID, userVerification: 'required', timeout: 180000,
+  } });
+  const response = assertion.response;
+  const parts = ['p1', b64url(assertion.rawId), b64url(response.authenticatorData), b64url(response.clientDataJSON),
+    b64url(response.signature)];
+  if (response.userHandle && response.userHandle.byteLength) parts.push(b64url(response.userHandle));
+  $('approval-code').value = parts.join('.');
+  $('approved').hidden = false;
+  $('approve').hidden = true;
+}
+
 async function copy(id) {
   const field = $(id);
   try {
@@ -94,5 +137,19 @@ async function copy(id) {
   }
 }
 
-$('register').addEventListener('click', () => register().catch((error) => { $('error').textContent = error.message; }));
+const fail = (error) => { $('error').textContent = error.message; };
+$('register').addEventListener('click', () => register().catch(fail));
 $('copy-key').addEventListener('click', () => copy('key-code'));
+$('copy-approval').addEventListener('click', () => copy('approval-code'));
+try {
+  const text = request();
+  if (text !== null) {
+    $('register-view').hidden = true;
+    $('approve-view').hidden = false;
+    $('request').textContent = text;
+    $('approve').addEventListener('click', () => approve(text).catch(fail));
+  }
+} catch (error) {
+  $('register-view').hidden = true;
+  fail(error);
+}

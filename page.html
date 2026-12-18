@@ -10,6 +10,19 @@
 </head>
 <body>
 <main>
+  <section id="approve-view" hidden>
+    <h1>Approve this?</h1>
+    <p>Approving signs exactly this text with your passkey:</p>
+    <pre id="request"></pre>
+    <button id="approve" type="button">Approve with passkey</button>
+    <section id="approved" hidden>
+      <h2>Approval code</h2>
+      <p>Paste this code to proxy.</p>
+      <textarea id="approval-code" readonly rows="6"></textarea>
+      <button id="copy-approval" type="button">Copy approval code</button>
+    </section>
+  </section>
+  <section id="register-view">
   <h1>Register this phone</h1>
   <p>Creates a passkey on this phone for approvals. Face ID, a fingerprint or the screen lock is required.</p>
   <p class="note">Open this page in Safari or Chrome, not inside another app.</p>
@@ -21,6 +34,7 @@
     <h2>Key code</h2>
     <textarea id="key-code" readonly rows="6"></textarea>
     <button id="copy-key" type="button">Copy key code</button>
+  </section>
   </section>
   <p id="error" role="alert"></p>
 </main>
