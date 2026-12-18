@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Approvals</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Register this phone</h1>
+  <p>Creates a passkey on this phone for approvals. Face ID, a fingerprint or the screen lock is required.</p>
+  <p class="note">Open this page in Safari or Chrome, not inside another app.</p>
+  <button id="register" type="button">Register this phone</button>
+  <section id="registered" hidden>
+    <h2>Fingerprint</h2>
+    <p id="fingerprint" class="big"></p>
+    <p>Type this fingerprint in Lenora's chat at the PC, with a label for this phone.</p>
+    <h2>Key code</h2>
+    <textarea id="key-code" readonly rows="6"></textarea>
+    <button id="copy-key" type="button">Copy key code</button>
+  </section>
+  <p id="error" role="alert"></p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
