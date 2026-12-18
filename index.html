@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UMT9nxcSsDJXSMsKC1mDY12ImIwSC0bVwQIa54k4Pkc='; style-src 'sha256-WCH9goccxIXdO6XFZZOe2Ihr2IYdmUWGrRhWT1rHHuk='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LOwBYOLXsMzTWydPD7oOYONDB8Ry2IgLcj1qIo6sXTg='; style-src 'sha256-WCH9goccxIXdO6XFZZOe2Ihr2IYdmUWGrRhWT1rHHuk='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Approvals</title>
 <style>body { font-family: -apple-system, system-ui, sans-serif; margin: 0; background: #fff; color: #1f2328; }
@@ -154,7 +154,9 @@ function request() {
   } catch {
     throw new Error('This link is not an approval request.');
   }
-  if (!text.startsWith(REQUEST) || !text.endsWith('\n')) throw new Error('This link is not an approval request.');
+  if (!text.startsWith(REQUEST) || !text.endsWith('\n') || !/^[\x20-\x7e\n]*$/.test(text)) {
+    throw new Error('This link is not an approval request.');
+  }
   const expires = /^expires: (.+)$/m.exec(text);
   if (!expires || !(Date.parse(expires[1]) > Date.now())) throw new Error('This request has expired. Ask for a new link.');
   return text;

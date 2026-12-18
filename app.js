@@ -104,7 +104,9 @@ function request() {
   } catch {
     throw new Error('This link is not an approval request.');
   }
-  if (!text.startsWith(REQUEST) || !text.endsWith('\n')) throw new Error('This link is not an approval request.');
+  if (!text.startsWith(REQUEST) || !text.endsWith('\n') || !/^[\x20-\x7e\n]*$/.test(text)) {
+    throw new Error('This link is not an approval request.');
+  }
   const expires = /^expires: (.+)$/m.exec(text);
   if (!expires || !(Date.parse(expires[1]) > Date.now())) throw new Error('This request has expired. Ask for a new link.');
   return text;
