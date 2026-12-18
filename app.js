@@ -2,7 +2,8 @@
 
 // Registers a platform passkey for approvals. The page makes no network request (its CSP allows none): it shows the
 // key code and fingerprint, and the PC stores the key only after James types the matching fingerprint there.
-const RP_ID = 'jamesnyao.github.io';
+// The RP ID is the exact host serving this page; the PC pins that host and checks it in every signed response.
+const RP_ID = location.hostname;
 // The DER prefix of a P-256 public key in SubjectPublicKeyInfo form, before its 65-byte uncompressed point.
 const P256_SPKI = Uint8Array.from([0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01,
   0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00]);
@@ -57,7 +58,8 @@ function spkiFromAuthData(data) {
 
 async function register() {
   $('error').textContent = '';
-  if (location.hostname !== RP_ID) throw new Error(`Open this page at https://${RP_ID}/approve/.`);
+  if (location.protocol !== 'https:') throw new Error('Open this page over https.');
+  if (window.top !== window.self) throw new Error('This page does not run inside another page.');
   if (!window.PublicKeyCredential) throw new Error('This browser has no passkey support. Open the page in Safari or Chrome.');
   const credential = await navigator.credentials.create({ publicKey: {
     rp: { id: RP_ID, name: 'James approvals' },
